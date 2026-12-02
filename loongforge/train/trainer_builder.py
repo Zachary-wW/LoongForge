@@ -25,8 +25,6 @@ def _ensure_trainer_registered(model_family: str, training_phase: str) -> None:
     language_families = set(constants.LanguageModelFamilies.names())
     vision_families = set(constants.VisionLanguageModelFamilies.names())
     custom_families = set(constants.CustomModelFamilies.names())
-    vla_families = set(constants.VisionLanguageActionModelFamilies.names())
-
     if model_family in language_families and training_phase == constants.TrainingPhase.PRETRAIN:
         module_name = "loongforge.train.pretrain.pretrain_llm"
     elif model_family in language_families and training_phase == constants.TrainingPhase.SFT:
@@ -43,10 +41,6 @@ def _ensure_trainer_registered(model_family: str, training_phase: str) -> None:
         module_name = "loongforge.train.diffusion.pretrain_qwen_image"
     elif model_family in custom_families:
         module_name = "loongforge.train.diffusion.pretrain_wan"
-    elif model_family in vla_families:
-        raise ValueError(
-            f"LoongForge VLA trainer for {model_family} is not part of the core v0.20 migration"
-        )
     else:
         raise ValueError(f"Unknown model family: {model_family}")
 
