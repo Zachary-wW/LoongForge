@@ -243,12 +243,20 @@ RULES = [
         "title": "Internal hardware or product codename",
         "why": "Non-public chip/cluster/product codenames disclose the internal "
                "hardware fleet and roadmap.",
-        # Datacenter codenames come as a `<letters>zz<digit>` family (Bzz2, Hzz2,
-        # ...), so match the shape rather than the one member that happened to
-        # be known first; spelling out only BZZ let sibling names through.
-        "pattern": r"(?i)\bBZZ\d?\b|\b[A-Z]{1,3}ZZ\d{1,2}\b"
-                   r"|\bP(?:6K)\b|\bDECK_STD\w*\b|\bqianfan\b|\bwenxin\b",
+        # Match the public shape only. Exact internal names are maintained in
+        # the private CI configuration, not in this repository.
+        "pattern": r"(?i:\b[A-Z]ZZ\b|\b[A-Z]{1,3}ZZ\d{1,2}\b)"
+                   r"|\bP(?!2P)[1-9][A-Z]\b"
+                   r"|(?i:\bDECK_STD\w*\b|\bqianfan\b|\bwenxin\b)",
         "hint": "Use a public model designation, or parameterize it.",
+    },
+    {
+        "id": "internal-dev-node",
+        "severity": "error",
+        "title": "Internal developer node name",
+        "why": "Developer host names bind public docs to internal machines.",
+        "pattern": r"(?i)\b[a-z][a-z0-9]{2,}_pro\d{3,5}\b",
+        "hint": "Use 'dev node' or a generic GPU range.",
     },
     {
         "id": "attributed-todo",
@@ -319,7 +327,8 @@ ALLOWLIST = [
     {
         "rule": "*",
         "path": ".github/scripts/sensitive_rules.py",
-        "reason": "Rule patterns necessarily contain the strings they match.",
+        "reason": "Public product names and generic shapes are defined here; "
+                  "exact internal identifiers live in the private CI configuration.",
     },
     {
         "rule": "*",

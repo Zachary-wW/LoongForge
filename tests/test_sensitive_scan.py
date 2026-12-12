@@ -3,6 +3,8 @@
 
 """Contract tests for the sensitive-information scanner's public interfaces."""
 
+import io
+import sys
 from pathlib import Path
 
 import pytest
@@ -21,6 +23,10 @@ sensitive_scan = load_module("sensitive_scan", MODULE_PATH)
 
 def _email() -> str:
     return "reviewer" + "@" + "baidu" + ".com"
+
+
+def _dev_node() -> str:
+    return "example" + "_pro" + "1234"
 
 
 def test_ci_summary_omits_locations_and_snippets(capsys):
@@ -111,6 +117,106 @@ def test_path_filter_outside_repository_is_rejected(tmp_path):
     with pytest.raises(SystemExit) as exc:
         sensitive_scan.normalize_path_filters([str(tmp_path.parent)], str(tmp_path))
     assert exc.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "B" + "ZZ",
+        "B" + "ZZ" + "2",
+        "H" + "zz" + "2",
+        "N" + "zz" + "10",
+        "P" + "6" + "K",
+    ],
+)
+def test_internal_codename_shapes_are_detected(text):
+    findings = sensitive_scan.scan_text(
+        sensitive_scan.compile_rules(["internal-codename"]),
+        sensitive_scan.compile_allowlist(),
+        "fixture.txt",
+        [text],
+        "fixture.txt",
+    )
+    assert [finding.rule for finding in findings] == ["internal-codename"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["BUZZ", "JAZZ", "blackwell", "sm100", "COMPILE_ENV=blackwell"],
+)
+def test_public_architecture_names_are_not_codenames(text):
+    findings = sensitive_scan.scan_text(
+        sensitive_scan.compile_rules(["internal-codename"]),
+        sensitive_scan.compile_allowlist(),
+        "fixture.txt",
+        [text],
+        "fixture.txt",
+    )
+    assert findings == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["p2p", "P2P", "--cp-comm-type p2p", "--cp-comm-type P2P"],
+)
+def test_p2p_is_not_a_codename(text):
+    findings = sensitive_scan.scan_text(
+        sensitive_scan.compile_rules(["internal-codename"]),
+        sensitive_scan.compile_allowlist(),
+        "fixture.txt",
+        [text],
+        "fixture.txt",
+    )
+    assert findings == []
+
+
+def test_internal_dev_node_is_detected():
+    findings = sensitive_scan.scan_text(
+        sensitive_scan.compile_rules(["internal-dev-node"]),
+        sensitive_scan.compile_allowlist(),
+        "arch_renaming_summary.md:141",
+        [f"在 `{_dev_node()}` 中重新运行完整 arch 单元测试"],
+        "arch_renaming_summary.md",
+    )
+    assert [finding.rule for finding in findings] == ["internal-dev-node"]
+
+
+def test_stdin_scan_uses_aggregate_output(monkeypatch, capsys):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "sensitive_scan.py",
+            "--stdin",
+            "--ci-summary",
+            "--path-label",
+            "github:pr",
+        ],
+    )
+    monkeypatch.setattr(sys, "stdin", io.StringIO(_dev_node() + "\n"))
+
+    assert sensitive_scan.main() == 1
+    output = capsys.readouterr().out
+    assert "internal-dev-node (1)" in output
+    assert _dev_node() not in output
+
+
+def test_stdin_clean_scan(monkeypatch, capsys):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "sensitive_scan.py",
+            "--stdin",
+            "--ci-summary",
+            "--path-label",
+            "github:pr",
+        ],
+    )
+    monkeypatch.setattr(sys, "stdin", io.StringIO("blackwell\nSM100\n"))
+
+    assert sensitive_scan.main() == 0
+    assert "sensitive-scan: PASS" in capsys.readouterr().out
 
 
 def _runner_proxy_line(endpoint: str, protocol: str = "HTTP") -> str:

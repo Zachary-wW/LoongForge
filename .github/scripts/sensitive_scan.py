@@ -361,6 +361,10 @@ def main() -> int:
                         help="only run this rule (repeatable)")
     parser.add_argument("--paths", nargs="*", default=[], metavar="PATH",
                         help="restrict the worktree scan to these paths")
+    parser.add_argument("--stdin", action="store_true",
+                        help="scan text from stdin instead of the worktree")
+    parser.add_argument("--path-label", default="stdin",
+                        help="location label for --stdin findings")
     parser.add_argument("--list-rules", action="store_true",
                         help="print the rule table and exit")
     args = parser.parse_args()
@@ -370,16 +374,30 @@ def main() -> int:
             print(f"{rule['severity']:<5} {rule['id']:<28} {rule['title']}")
         return 0
 
-    root = repo_root()
-    os.chdir(root)
+    if args.stdin and args.history:
+        die("--stdin cannot be combined with --history")
+    if args.stdin and args.paths:
+        die("--stdin cannot be combined with --paths")
+
     rules = compile_rules(args.rules)
     allowlist = compile_allowlist()
 
-    findings = scan_worktree(
-        rules, allowlist, normalize_path_filters(args.paths, root)
-    )
-    if args.history:
-        findings.extend(scan_history(rules, allowlist))
+    if args.stdin:
+        findings = scan_text(
+            rules,
+            allowlist,
+            args.path_label,
+            sys.stdin.read().splitlines(),
+            args.path_label,
+        )
+    else:
+        root = repo_root()
+        os.chdir(root)
+        findings = scan_worktree(
+            rules, allowlist, normalize_path_filters(args.paths, root)
+        )
+        if args.history:
+            findings.extend(scan_history(rules, allowlist))
 
     if args.ci_summary:
         report_ci_summary(findings, args.strict)
