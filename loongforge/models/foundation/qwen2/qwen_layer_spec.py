@@ -18,7 +18,7 @@ from megatron.core.transformer.transformer_config import TransformerConfig
 from megatron.core.transformer.mlp import MLP, MLPSubmodules
 
 
-from loongforge.utils import is_te_min_version
+from loongforge.engines.megatron import is_te_min_version
 from loongforge.models.dispatch import multiacc_modules
 from megatron.core.extensions.transformer_engine import (
     TELayerNormColumnParallelLinear,
@@ -128,6 +128,8 @@ def apply_mrope(
     mrope_section=[16, 24, 24],
     mscale: float = 1.0,
     cp_group=None,
+    max_seqlen=None,
+    **kwargs,
 ):
     """mrope"""
     if cu_seqlens is not None:

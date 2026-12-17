@@ -87,23 +87,27 @@ Since optimal training strategies differ across model families and scales, Loong
 
 ## 🔥 Latest News
 
-- **[2026/10]** 🤖 Added VLA training support for **[LingBot-VLA-v2](./examples/embodied/lingbot_vla_v2/)**, built on the new tensor_wise distributed optimizer with Muon. `--optimizer muon` also runs under plain DDP for any model.
+- **[2026/12]** 🎉 **Two LoongForge papers accepted at AAAI 2027** — **[LoongForge-VLDA](https://arxiv.org/abs/2610.25874)** on learning compact representations of visual changes for robotic manipulation, and **[TAOT](https://arxiv.org/abs/2608.03676)** on balancing expert workloads in large-scale MoE training.
+- **[2026/11]** ✨ Added training support for **[DeepSeek-V4.1-Flash](./examples/deepseek_v4.1/)**.
+- **[2026/11]** 📄 Released the **[LoongForge-Embodied](https://arxiv.org/abs/2611.25460v1)** technical report — a unified framework for training heterogeneous embodied models.
+- **[2026/11]** ✨ Added BF16 pretraining and supervised fine-tuning (SFT) support for **[ERNIE-5.5-Flash-Base](./examples/ernie5.5/)** and **[ERNIE-5.5-Flash-Preview](./examples/ernie5.5/)**.
+- **[2026/10]** 🤖 Added VLA training support for **[LingBot-VLA-v2](./examples/lingbot_vla_v2/)**, built on the new tensor_wise distributed optimizer with Muon. `--optimizer muon` also runs under plain DDP for any model.
 - **[2026/10]** 🤖 Introducing **[LoongForge-VLDA](./cookbook/loongforge-vlda/)**, a Vision-Language-Delta-Action model trained with LoongForge: **98.5%** on LIBERO, **84.5%** zero-shot on LIBERO-Plus, and **+17–18 points** over π0.5 on real robots. [[project page](https://baidu-baige.github.io/LoongForge/projects/vlda.html)] [[paper](https://arxiv.org/abs/2610.25874)]
 - **[2026/10]** 🦾 Open-sourced **[ego2robot](./tools/ego2robot/)** — a pipeline that converts first-person videos of human manipulation into dual-arm robot training data, outputting **LeRobot v3.0** format across **16 robot morphologies**.
 - **[2026/09]** ✨ Added training support for **[GLM-5.3-flash](./examples/glm5_next/)**.
 - **[2026/09]** ✨ Added **[Kimi-K3](./examples/kimi_k3/)** BF16 training support for both LLMs and VLMs.
-- **[2026/09]** ⚡ Added an optimized **[DreamZero Wan2.2-5B FSDP recipe](./examples/embodied/dreamzero/run_dreamzero_wan22_5b_full_fsdp_finetune.sh)** with cache-aware data loading, compiled attention blocks, frozen-module handling, and FSDP2 Delta-FP8 Param AllGather.
-- **[2026/08]** 🤖 Added VLA training support for **[Wall-OSS-0.5](./examples/embodied/wall_oss_0_5/)**, with custom fused operators for higher training throughput.
+- **[2026/09]** ⚡ Added an optimized **[DreamZero Wan2.2-5B FSDP recipe](./examples/dreamzero/finetuning/run_dreamzero_wan22_5b_full_fsdp_finetune.sh)** with cache-aware data loading, compiled attention blocks, frozen-module handling, and FSDP2 Delta-FP8 Param AllGather.
+- **[2026/08]** 🤖 Added VLA training support for **[Wall-OSS-0.5](./examples/wall_oss_0_5/)**, with custom fused operators for higher training throughput.
 - **[2026/08]** 📄 Released the **[TAOT paper](https://arxiv.org/abs/2608.03676)** — topology-aware dynamic expert replica placement that tackles expert-parallel (**EP**) load imbalance in **MoE** training, cutting overhead by up to **74%** over industry solutions, with **1.43× speedup** measured on a real training case. [[blog](https://baidu-baige.github.io/LoongForge/blog/2026-08-taot-topology-aware-expert-placement.html)]
 - **[2026/08]** ✨ Added training support for **GLM-5.2**, along with a **[GLM-5.2 + MoonViT](./configs/models/glm5.2_vit/)** custom-composition [example](./examples/glm5.2_vit/) for extending GLM with multimodal capabilities.
 - **[2026/08]** ✨ Added training support for **MiniCPM-V-4.6** and **Qwen3.8-27B**.
-- **[2026/08]** 🧪 Introduced a unified [**evaluation module**](./loongforge/embodied/eval/) for the embodied stack, currently covering **Pi0.5 / xVLA / GR00T**, with more models on the way.
+- **[2026/08]** 🧪 Introduced a unified [**evaluation module**](./loongforge/evaluation/embodied/) for the embodied stack, currently covering **Pi0.5 / xVLA / GR00T**, with more models on the way.
 
 <details>
 <summary><b>📅 More</b></summary>
 
 - **[2026/07]** 🐳 Unified the **prebuilt Docker images** — all model families (LLM / VLM / Embodied / Diffusion) now share a single image.
-- **[2026/07]** 🤖 Released **[LoongForge-Embodied](./loongforge/embodied)**, a torch-native DDP/FSDP training subsystem for embodied models (Pi0.5, GR00T-N1.6/N1.7, xVLA, LingBot-VA, FastWAM, DreamZero, and Cosmos3), with up to **4.38× speedup**.
+- **[2026/07]** 🤖 Released **[LoongForge-Embodied](./docs/source/embodied_tutorial/quick_start_index.md)**, a torch-native DDP/FSDP training subsystem for embodied models (Pi0.5, GR00T-N1.6/N1.7, xVLA, LingBot-VA, FastWAM, DreamZero, and Cosmos3), with up to **4.38× speedup**.
 - **[2026/07]** ✨ Added training support for **DeepSeek-V4-Flash / DeepSeek-V4-Pro**.
 - **[2026/07]** ✨ Added training support for **Qwen-Image-Edit-2511**.
 - **[2026/06]** 🤖 Expanded VLA coverage with **GR00T N1.6**; **2.3× speedup** on GR00T training. [[blog](https://baidu-baige.github.io/LoongForge/blog/2026-06-loongforge-groot-n16-acceleration.html)]
@@ -133,7 +137,7 @@ Since optimal training strategies differ across model families and scales, Loong
 ### Data
 
 * **Unified Data Loading** — A unified data-loading interface supporting mainstream formats like LeRobot (v2.0 / v2.1 / v3.0); each model's data pipeline matches its original open-source implementation.
-* **Feature Cache Precomputation (optional)** — Precompute frozen-encoder outputs for DreamZero (VAE latents, text embeddings) and FastWAM (text embeddings) ahead of training, read directly during training to avoid re-encoding every step. [[DreamZero](./tools/dreamzero_data_preprocess)] [[FastWAM](./examples/embodied/fastwam/precompute_text_embeds.sh)]
+* **Feature Cache Precomputation (optional)** — Precompute frozen-encoder outputs for DreamZero (VAE latents, text embeddings) and FastWAM (text embeddings) ahead of training, read directly during training to avoid re-encoding every step. [[DreamZero](./tools/dreamzero_data_preprocess)] [[FastWAM](./examples/fastwam/finetuning/precompute_text_embeds.sh)]
 * **Ego2Robot** — Converts first-person videos of human manipulation into **LeRobot v3.0** training data across **16 robot morphologies**, each adapted to its own joint layout and gripper. [[README](./tools/ego2robot/README.md)]
 
 <table width="100%">
@@ -144,6 +148,10 @@ Since optimal training strategies differ across model families and scales, Loong
   <tr>
     <td><img align="top" alt="First-person video of a human manipulation task" src="./docs/assets/images/demo/ego2robot-human.webp" width="100%"></td>
     <td><img align="top" alt="The same action retargeted onto multiple robot morphologies" src="./docs/assets/images/demo/ego2robot-robots.webp" width="100%"></td>
+  </tr>
+  <tr>
+    <td><img align="top" alt="First-person video of a human manipulation task" src="./docs/assets/images/demo/ego2robot-human-2.webp" width="100%"></td>
+    <td><img align="top" alt="The same action retargeted onto multiple robot morphologies" src="./docs/assets/images/demo/ego2robot-robots-2.webp" width="100%"></td>
   </tr>
 </table>
 
@@ -156,10 +164,36 @@ Since optimal training strategies differ across model families and scales, Loong
 
 ### Evaluation
 
-* **Unified Evaluation** — Closed-loop evaluation of trained policies in the **LIBERO / CALVIN / SimplerEnv / RoboTwin / ManiSkill** simulators; coverage is expanding continuously. [[README](./loongforge/embodied/eval)]
+* **Unified Evaluation** — Closed-loop evaluation of trained policies in the **LIBERO / CALVIN / SimplerEnv / RoboTwin / ManiSkill** simulators; coverage is expanding continuously. [[README](./loongforge/evaluation/embodied)]
 
-> [!NOTE]
-> Coming soon: evaluation results for models trained with LoongForge.
+* **Evaluation Results** — Success rates on par with the corresponding open-source baselines, measured per model across **LIBERO / RoboTwin / SimplerEnv**:
+
+<table width="100%">
+<thead><tr><th align="left" width="170">Model</th><th align="left" width="170">Benchmark</th><th align="left" width="170">Suite</th><th align="left" width="170">Baseline</th><th align="left" width="170">LoongForge</th></tr></thead>
+<tbody>
+<tr><td rowspan="6">Pi0.5</td><td rowspan="5">LIBERO</td><td>Spatial</td><td>97.0%</td><td>99.6%</td></tr>
+<tr><td>Object</td><td>99.0%</td><td>99.6%</td></tr>
+<tr><td>Goal</td><td>98.0%</td><td>98.8%</td></tr>
+<tr><td>Long</td><td>96.0%</td><td>97.0%</td></tr>
+<tr><td>Avg.</td><td>97.50%</td><td>98.75%</td></tr>
+<tr><td>RoboTwin</td><td>Easy</td><td>67.91%</td><td>77.56%</td></tr>
+<tr><td rowspan="7">GR00T N1.7</td><td rowspan="5">LIBERO</td><td>Spatial</td><td>97.65%</td><td>98.0%</td></tr>
+<tr><td>Object</td><td>98.45%</td><td>98.5%</td></tr>
+<tr><td>Goal</td><td>97.50%</td><td>96.5%</td></tr>
+<tr><td>Long</td><td>94.35%</td><td>95.5%</td></tr>
+<tr><td>Avg.</td><td>96.99%</td><td>97.13%</td></tr>
+<tr><td rowspan="2">SimplerEnv</td><td>Bridge</td><td>62.3%</td><td>62.6%</td></tr>
+<tr><td>Fractal</td><td>72.5%</td><td>72.1%</td></tr>
+<tr><td rowspan="5">FastWAM</td><td rowspan="5">LIBERO</td><td>Spatial</td><td>98.2%</td><td>97.0%</td></tr>
+<tr><td>Object</td><td>99.2%</td><td>99.6%</td></tr>
+<tr><td>Goal</td><td>97.8%</td><td>97.2%</td></tr>
+<tr><td>Long</td><td>95.8%</td><td>94.2%</td></tr>
+<tr><td>Avg.</td><td>97.75%</td><td>97.00%</td></tr>
+<tr><td rowspan="3">LingBot-VA</td><td>LIBERO</td><td>Long</td><td>78.8%</td><td>84.6%</td></tr>
+<tr><td rowspan="2">RoboTwin</td><td>Easy</td><td>86.1%</td><td>87.6%</td></tr>
+<tr><td>Hard</td><td>85.1%</td><td>85.7%</td></tr>
+</tbody>
+</table>
 
 <a id="llm-vlm"></a>
 ## 🚀 LLM · VLM · Diffusion
@@ -253,7 +287,7 @@ export TOKENIZER_PATH=/workspace/data/paligemma-3b-pt-224
 export DATA_PATH=/workspace/data/libero_10
 export OUTPUT_DIR=/workspace/data/outputs/pi05
 
-bash examples/embodied/pi05/run_pi05_ddp_finetune.sh
+bash examples/pi05/finetuning/run_pi05_ddp_finetune.sh
 ```
 
 Logs and TensorBoard data are saved under `OUTPUT_DIR`. For FSDP / ZeRO-1 launch options and LIBERO evaluation, see the [Pi0.5 tutorial](https://loongforge.readthedocs.io/en/latest/embodied_tutorial/quick_start_pi05.html).
@@ -277,17 +311,18 @@ Click any model for its training examples; see [`configs/models/`](./configs/mod
 <tr>
 <td valign="top">
 <ul>
-<li><a href="examples/embodied/pi05/">Pi0.5</a></li>
-<li><a href="examples/embodied/gr00t_n1_6/">GR00T-N1.6</a></li>
-<li><a href="examples/embodied/gr00t_n1_7/">GR00T-N1.7</a></li>
-<li><a href="examples/embodied/xvla/">xVLA</a></li>
-<li><a href="examples/embodied/wall_oss_0_5/">Wall-OSS-0.5</a></li>
-<li><a href="examples/embodied/fastwam/">FastWAM</a></li>
-<li><a href="examples/embodied/lingbot_va/">LingBot-VA</a></li>
-<li><a href="examples/embodied/lingbot_vla_v2/">LingBot-VLA-v2</a></li>
-<li><a href="examples/embodied/cosmos3/">Cosmos3</a></li>
-<li><a href="examples/embodied/dreamzero/">DreamZero</a></li>
+<li><a href="examples/pi05/">Pi0.5</a></li>
+<li><a href="examples/gr00t_n1_6/">GR00T-N1.6</a></li>
+<li><a href="examples/gr00t_n1_7/">GR00T-N1.7</a></li>
+<li><a href="examples/xvla/">xVLA</a></li>
+<li><a href="examples/wall_oss_0_5/">Wall-OSS-0.5</a></li>
+<li><a href="examples/fastwam/">FastWAM</a></li>
+<li><a href="examples/lingbot_va/">LingBot-VA</a></li>
+<li><a href="examples/lingbot_vla_v2/">LingBot-VLA-v2</a></li>
+<li><a href="examples/cosmos3/">Cosmos3</a></li>
+<li><a href="examples/dreamzero/">DreamZero</a></li>
 <li><a href="cookbook/loongforge-vlda/">LoongForge-VLDA</a></li>
+<li><a href="examples/giga_brain07/">GigaBrain0.7</a></li>
 </ul>
 </td>
 <td valign="top">
@@ -309,6 +344,7 @@ Click any model for its training examples; see [`configs/models/`](./configs/mod
 <li><a href="examples/glm5/">GLM-5</a></li>
 <li><a href="examples/glm5.2/">GLM-5.2</a></li>
 <li><a href="examples/kimi_k3/">Kimi-K3</a></li>
+<li><a href="examples/ernie5.5/">ERNIE-5.5-Flash</a></li>
 </ul>
 </td>
 <td valign="top">
@@ -327,6 +363,7 @@ Click any model for its training examples; see [`configs/models/`](./configs/mod
 <li><a href="examples/llava_onevision_1.5/">LLaVA-OneVision-1.5</a></li>
 <li><a href="examples/internvl2.5/">InternVL2.5</a></li>
 <li><a href="examples/internvl3.5/">InternVL3.5</a></li>
+<li><a href="examples/deepseek_v4.1/">DeepSeek-V4.1-Flash</a></li>
 </ul>
 </td>
 <td valign="top">
@@ -341,7 +378,7 @@ Click any model for its training examples; see [`configs/models/`](./configs/mod
 </table>
 
 > [!TIP]
-> For VLMs, also see the [custom composition example](./examples/custom/), which assembles a new model from a ViT and an LLM purely through configuration.
+> For VLMs, also see the [custom composition example](./examples/qwen_vit_llama3/), which assembles a new model from a ViT and an LLM purely through configuration.
 
 <a id="powered-by-loongforge"></a>
 ## 🌟 Awesome Projects Built with LoongForge
@@ -364,6 +401,7 @@ https://github.com/user-attachments/assets/8563afca-f79a-4a45-bb4f-36e06c0ccbcb
 <a id="blogs"></a>
 ## 📝 Community Blogs
 
+- [百度&哈工大提出机器人操作新范式VLDA，从预测未来转向学习变化！](https://mp.weixin.qq.com/s/CFiPalRXwskMJLEDx475mA)
 - [VLA 训练如何一步步提速：以 Pi0.5 为例的 3 倍加速实践](https://zhuanlan.zhihu.com/p/2095555587304117777)
 - [百度百舸 LoongForge 团队提出 TAOT：拓扑感知传输破解大规模 MoE 训练端到端加速 1.43 倍](https://mp.weixin.qq.com/s/Op-KpFe5G1Q2IxzIUgm2KA)
 - [加速 GR00T N1.6 具身 VLA 模型训练！LoongForge 开源框架实现三层全链路优化，吞吐提升 2.3 倍、训练周期缩短 56.6%](https://mp.weixin.qq.com/s/lIMsQ0Q5G9KaDKGtrBt-Nw)
@@ -380,20 +418,23 @@ https://github.com/user-attachments/assets/8563afca-f79a-4a45-bb4f-36e06c0ccbcb
 ```
 LoongForge/
 ├── loongforge/                   # Core training framework
-│   ├── train/                    # Training entry points and trainers
-│   │   ├── pretrain/             #   Pretraining
-│   │   ├── sft/                  #   Supervised fine-tuning
-│   │   └── diffusion/            #   Diffusion training
+│   ├── train.py                  # Unified training dispatcher
+│   ├── training/                 # Training arguments and per-family recipes
+│   ├── engines/                  # Training runtimes selected by train.py
+│   │   ├── megatron/             #   LLM/VLM/Diffusion runtime
+│   │   │   └── tokenizer/        #   Megatron tokenizer implementation
+│   │   └── torch/                #   Embodied Torch-native runtime
 │   ├── models/                   # Unified model abstractions
+│   │   ├── catalog.py            # Model names, engines, default YAMLs
 │   │   ├── foundation/           #   LLM backbones
 │   │   ├── encoder/              #   Vision encoders
 │   │   ├── omni_models/          #   Multimodal composition (encoder + projector + decoder)
 │   │   ├── diffusion/            #   Diffusion models
-│   │   └── common/               #   Shared base configs, layers and utilities
-│   ├── embodied/                 # Embodied (VLA + world-action) training: models, data, trainers, distributed, eval
+│   │   ├── common/               #   Shared base configs, layers and utilities
+│   │   └── embodied/             #   Embodied model implementations
 │   ├── data/                     # Data loading and processing pipelines
-│   ├── tokenizer/                # Tokenizers
-│   └── utils/                    # Config registry, constants and shared helpers
+│   ├── evaluation/embodied/      # Embodied evaluation
+│   └── utils/                    # Shared helpers
 ├── third_party/                  # Third-party dependencies and patches
 │   ├── Loong-Megatron/            # Patched Megatron-LM (git submodule)
 │   └── patches/                  # TransformerEngine patches
@@ -444,6 +485,18 @@ If you find LoongForge-VLDA helpful, please consider citing our paper:
   journal = {arXiv preprint arXiv:2610.25874},
   year    = {2026},
   url     = {https://arxiv.org/abs/2610.25874}
+}
+```
+
+If you find LoongForge-Embodied helpful, please consider citing our paper:
+
+```bibtex
+@article{team2026loongforge,
+  title   = {LoongForge-Embodied: A Unified Framework for Training Heterogeneous Embodied Models},
+  author  = {Team, LoongForge},
+  journal = {arXiv preprint arXiv:2611.25460},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2611.25460}
 }
 ```
 

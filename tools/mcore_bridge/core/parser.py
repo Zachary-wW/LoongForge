@@ -14,7 +14,7 @@ sys.path.insert(0, project_root)
 sys.path.insert(0, os.path.join(project_root, 'tools'))
 
 from mcore_bridge.config.parallel_config import ParallelConfig
-from loongforge.utils.config_map import get_config_from_model_name
+from loongforge.models.catalog import get_config_from_model_name
 
 
 class Parser:
@@ -144,7 +144,7 @@ class Parser:
         # ============================================================================
 
         # INT4 dequantization for Bridge online HF loading (also defined as training
-        # CLI args in loongforge/train/arguments.py::_add_extra_bridge_args).
+        # CLI args in loongforge/training/megatron_args.py::_add_extra_bridge_args).
         param_dict['hf_dequantize_int4'] = getattr(args, 'hf_dequantize_int4', False)
         param_dict['hf_dequantize_mxfp4'] = getattr(args, 'hf_dequantize_mxfp4', False)
         param_dict['hf_dequantize_dtype'] = getattr(args, 'hf_dequantize_dtype', 'bfloat16')
@@ -160,8 +160,8 @@ class Parser:
 
 
 
-    def get_parallel_config(self):
-        """Build ParallelConfig from param_dict."""
+    def get_parallel_config(self, *, model_config=None):
+        """Build ParallelConfig, using the resolved encoder TP for online loading."""
         parallel_params = {}
 
         parallel_fields = [
@@ -178,8 +178,16 @@ class Parser:
         for field in parallel_fields:
             if field in self.param_dict:
                 parallel_params[field] = self.param_dict[field]
+        image_encoder = getattr(model_config, 'image_encoder', None)
+        if self.type == 'vlm' and image_encoder is not None:
+            parallel_params['encoder_tp_size'] = image_encoder.tensor_model_parallel_size
         parallel_params['hf_checkpoint_device'] = f'cuda:{torch.cuda.current_device()}' if torch.cuda.is_available() else 'cpu'
-        if 'ep_size' in self.param_dict:
+        # Dense models have no expert-parallel sharding. Loading the complete
+        # HF state dict onto every GPU duplicates the full checkpoint before
+        # the topology sharder can split it, which OOMs 7B+ VLM/LM cases.
+        if self.param_dict.get('ep_size') is None:
+            parallel_params['hf_checkpoint_device'] = "cpu"
+        elif 'ep_size' in self.param_dict:
             etp_size = self.param_dict['etp_size'] if 'etp_size' in self.param_dict else self.param_dict['tp_size']
             if etp_size == 1:
                 parallel_params['hf_checkpoint_device'] = "cpu"
@@ -251,7 +259,7 @@ if __name__ == "__main__":
         '--training-phase', 'pretrain',
     ]
 
-    from loongforge.train.parser import parse_train_args
+    from loongforge.engines.megatron.parser import parse_train_args
 
     args = parse_train_args()
     parser = Parser(args)

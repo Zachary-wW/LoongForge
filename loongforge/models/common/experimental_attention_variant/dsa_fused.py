@@ -45,12 +45,11 @@ from megatron.core.transformer.transformer_config import TransformerConfig
 from megatron.core.transformer.experimental_attention_variant.dsa import (
     DSAIndexerLossAutoScaler,
     DSAIndexerLossLoggingHelper as DSAIndexerLossLoggingHelperFused,
-    get_dsa_index_share_topk_holder,
     is_dsa_skip_topk_layer,
     source_dsa_compute_layer,
 )
 
-from loongforge.utils import get_args
+from loongforge.engines.megatron import get_args
 
 try:
     from fast_hadamard_transform import hadamard_transform
@@ -69,6 +68,24 @@ from .dsa_fused_kernels import (
     DSAIndexerKernel,
     fused_apply_mla_rope,
 )
+from .dsa_kernel_backend import BACKEND_SM80, resolve_backend_name
+
+# FlashMLA (SM90/SM100) sparse attention requires at least this many query heads.
+_DSA_MIN_HEAD_DIM = 128
+# The SM80 sparse MLA kernels tile heads in blocks of this size (h_q % 16 == 0).
+_SM80_HEAD_BLOCK = 16
+
+
+def sparse_mla_padded_heads(num_heads: int, backend: str) -> int:
+    """Head count the sparse MLA kernel is launched with; extra heads are zero padding.
+
+    FlashMLA needs 128 heads.  The SM80 kernels only need a multiple of 16
+    (sparse_mla_{fwd,bwd}_sm80.cu), so padding to 128 there just computes zero heads:
+    2x the work at 64 heads, 4x at 32.
+    """
+    if backend == BACKEND_SM80:
+        return -(-num_heads // _SM80_HEAD_BLOCK) * _SM80_HEAD_BLOCK
+    return max(num_heads, _DSA_MIN_HEAD_DIM)
 
 
 def rotate_activation(x: torch.Tensor) -> torch.Tensor:
@@ -742,6 +759,8 @@ class DSAttentionFused(MegatronModule):
         https://github.com/deepseek-ai/DeepSeek-V3.2-Exp/blob/main/inference/model.py#L491-L597
     """
 
+    supports_dsa_mtp = True
+
     def __init__(
         self,
         config: TransformerConfig,
@@ -770,7 +789,7 @@ class DSAttentionFused(MegatronModule):
         # Cross-layer top-k index sharing (IndexShare, GLM-5.2). MTP layers always own an indexer.
         self.index_topk_freq = getattr(self.config, "dsa_indexer_topk_freq", 1)
         self.index_skip_topk_offset = getattr(self.config, "dsa_indexer_skip_topk_offset", 0)
-        self.index_share = self.index_topk_freq > 1
+        self.index_share = self.index_topk_freq > 1 and not is_mtp_layer
         self.skip_topk = (
             self.index_share
             and not is_mtp_layer
@@ -806,10 +825,9 @@ class DSAttentionFused(MegatronModule):
 
         self.attn_sink = None
 
-        #padding num_attention_heads to 128
-        _DSA_MIN_HEAD_DIM = 128  # Minimum head count required by DSA sparse attention kernel
-        self.num_attention_heads_padded = max(config.num_attention_heads, _DSA_MIN_HEAD_DIM)
         self.num_attention_heads = config.num_attention_heads
+        self.num_attention_heads_padded = sparse_mla_padded_heads(
+            config.num_attention_heads, resolve_backend_name(args))
 
     def forward(
         self,
@@ -844,14 +862,19 @@ class DSAttentionFused(MegatronModule):
         """
         sq = query.size(0)
 
-        topk_holder = (
-            get_dsa_index_share_topk_holder(
-                packed_seq_params, index_share_carrier, self.skip_topk, self.layer_number,
-                self.source_layer
-            )
-            if self.index_share
-            else None
-        )
+        # MCore 0.20 no longer exports the old holder helper. Keep indices
+        # scoped to this forward, including activation recomputation.
+        topk_holder = None
+        if self.index_share:
+            carrier = index_share_carrier if index_share_carrier is not None else packed_seq_params
+            if carrier is None:
+                carrier = attention_mask
+            if carrier is None:
+                raise RuntimeError("Fused DSA index sharing requires a per-forward carrier")
+            topk_holder = getattr(carrier, "_dsa_index_share_topk_holder", None)
+            if topk_holder is None:
+                topk_holder = {}
+                carrier._dsa_index_share_topk_holder = topk_holder
 
         if self.skip_topk:
             # ===================================
@@ -971,7 +994,7 @@ class DSAttentionFused(MegatronModule):
                 DSAIndexerLossLoggingHelperFused.save_loss_to_tracker(
                     loss=indexer_loss,
                     layer_number=self.layer_number,
-                    num_layers=self.config.num_layers + getattr(self.config, "mtp_num_layers", 0),
+                    num_layers=self.config.num_layers + (getattr(self.config, "mtp_num_layers", None) or 0),
                 )
 
             # Attach loss to output

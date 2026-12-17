@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "LoongForge"
-version = "0.2.2"
+version = "0.2.3"
 description = "LoongForge framework: an all-scenario training framework"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -63,7 +63,7 @@ gpu = [
     # NLP / dataset utils
     "jsonlines==4.0.0",
     "ftfy==6.1.3",
-    "nltk==3.10.3",
+    "nltk==3.10.4",
     "py-cpuinfo==9.0.0",
     # Monitoring / logging
     "wandb==0.24.2",
@@ -136,7 +136,7 @@ gpu = [
     "nvidia-cudnn-cu13==9.24.0.43",
     # Megatron / Qwen
     "qwen-vl-utils==0.0.11",
-    "megatron-energon==5.0.0",
+    "megatron-energon==5.2.0",
     # GPU-specific
     "deepspeed==0.17.6",
     "flashinfer-python==0.6.2",
@@ -242,7 +242,7 @@ xpu = [
 Homepage = "https://github.com/baidu-baige/LoongForge"
 Repository = "https://github.com/baidu-baige/LoongForge"
 Documentation = "https://baidu-baige.github.io/LoongForge/"
-Changelog = "CHANGELOG.md"
+Changelog = "https://github.com/baidu-baige/LoongForge/releases"
 
 [project.scripts]
 LoongForge = "loongforge.train:main"
@@ -291,7 +291,7 @@ ignore = ["E402", "E501", "E731", "F841"]
 [tool.ruff.lint.per-file-ignores]
 "**/__init__.py" = ["F401", "F403"]
 # availability-probe and re-export imports that must not be deleted
-"loongforge/data/multimodal/ernie/utils/image_enhance.py" = ["F401"]
+"loongforge/data/vlm/ernie/utils/image_enhance.py" = ["F401"]
 "loongforge/models/common/base_model_mixins.py" = ["F401"]
 "loongforge/models/common/experimental_attention_variant/dsa_fused_kernels.py" = ["F401"]
 "loongforge/models/diffusion/wan/wan_attention.py" = ["F401"]
@@ -301,10 +301,9 @@ ignore = ["E402", "E501", "E731", "F841"]
 "loongforge/models/foundation/language_transformer_block.py" = ["F401"]
 "loongforge/models/foundation/qwen3_5/qwen3_5_layer_spec.py" = ["F401"]
 "loongforge/models/foundation/qwen3_next/gated_attention.py" = ["F401"]
-"loongforge/train/pretrain/pretrain_vlm.py" = ["F401"]
-"loongforge/train/sft/sft_internvl.py" = ["F401"]
-"loongforge/train/training_utils.py" = ["F401"]
-"loongforge/train/validators.py" = ["F401"]
+"loongforge/training/vlm/pretrain_vlm.py" = ["F401"]
+"loongforge/training/vlm/sft_internvl.py" = ["F401"]
+"loongforge/engines/megatron/runner.py" = ["F401"]
 
 [tool.hatch.build]
 packages = ["loongforge"]

@@ -14,12 +14,12 @@ from .utils import get_inputs_on_this_cp_rank
 from transformers.models.auto.modeling_auto import AutoModel
 from loongforge.models.common import BaseMegatronModule, BaseModelConfig
 from megatron.core import InferenceParams, tensor_parallel
-from loongforge.train.initialize import (
+from megatron.core.pipeline_parallel.fine_grained_activation_offload import (
+    FineGrainedActivationOffloadingInterface as off_interface,
+)
+from loongforge.engines.megatron.initialize import (
     mpu,
     get_encoder_dp_size,
-)
-from megatron.core.pipeline_parallel.fine_grained_activation_offload import (
-    fine_grained_offloading_init_chunk_handler,
 )
 
 class OmniCombinationModel(BaseMegatronModule):
@@ -167,18 +167,29 @@ class OmniCombinationModel(BaseMegatronModule):
 
     def preprocess_for_fine_grained_offloading(self):
         """Preprocess for fine-grained activation offloading."""
-        fine_grained_offloading_init_chunk_handler(
-            self.vp_stage, self.config.min_offloaded_tensor_size
+        foundation = self.foundation_model
+        off_interface.init_chunk_handler(
+            pp_rank=foundation.pg_collection.pp.rank(),
+            vp_size=foundation.config.virtual_pipeline_model_parallel_size,
+            vp_stage=foundation.vp_stage,
+            min_offloaded_tensor_size=foundation.config.min_offloaded_tensor_size,
+            delta_offload_bytes_across_pp_ranks=(
+                foundation.config.delta_offload_bytes_across_pp_ranks
+            ),
+            activation_offload_fraction=foundation.config.activation_offload_fraction,
+            max_inflight_offloads=(
+                foundation.config.fine_grained_offloading_max_inflight_offloads
+            ),
         )
         if self.disable_param_offloading:
-            for param in self.foundation_model.decoder.parameters():
-                param.offloading_activation = False
-            if self.foundation_model.mtp_process:
-                for param in self.foundation_model.mtp.parameters():
-                    param.offloading_activation = False
-            if self.foundation_model.post_process:
-                for param in self.foundation_model.output_layer.parameters():
-                    param.offloading_activation = False
+            for param in foundation.decoder.parameters():
+                off_interface.mark_not_offload(param)
+            if foundation.mtp_process:
+                for param in foundation.mtp.parameters():
+                    off_interface.mark_not_offload(param)
+            if foundation.post_process:
+                for param in foundation.output_layer.parameters():
+                    off_interface.mark_not_offload(param)
             self.disable_param_offloading = False
 
     def hetero_dp_get_tensor_shape(
@@ -227,12 +238,46 @@ class OmniCombinationModel(BaseMegatronModule):
         else:
             tensor = torch.zeros(tuple(shape.tolist()), dtype=local_tensor.dtype, device='cuda')
 
-        if needs_grad:
-            tensor.requires_grad_(needs_grad)
-
         torch.distributed.broadcast(tensor, group=group, src=src)
+        return tensor.requires_grad_(needs_grad)
 
-        return tensor
+    def _encode_hetero_batch(self, batches, inference_params=None):
+        # Every decoder TP rank owns a different vocabulary shard. The image
+        # owner alone computes its local loss path, so return all text gradients
+        # to the vocabulary shards before backpropagating through the lookup.
+        tp = mpu.get_tensor_model_parallel_group()
+        embeddings = [
+            self.encoder_model.text_forward(batch["tokens"], batch["position_ids"])
+            for batch in batches
+        ]
+        lengths = [embedding.size(0) for embedding in embeddings]
+        text = torch.cat(embeddings, dim=0)
+        if text.requires_grad:
+            # A single backward through cat sums gradients for shared vocabulary
+            # rows in the embedding weight dtype before the DDP hook sees them.
+            # Match normal per-microbatch accumulation into FP32 main_grad.
+            def backward_text(grad):
+                for embedding, part in zip(embeddings, grad.split(lengths, dim=0)):
+                    torch.autograd.backward(embedding, part)
+
+            text = text.detach().requires_grad_(True)
+            text.register_hook(backward_text)
+        text = tensor_parallel.copy_to_tensor_model_parallel_region(text, group=tp)
+        batch = batches[tp.rank()]
+        return self.encoder_model(
+            input_ids=batch["tokens"],
+            position_ids=batch["position_ids"],
+            image_inputs=dict(
+                images=batch["images"], image_grid_thw=batch["image_grid_thw"]
+            ) if batch["images"] is not None else None,
+            video_inputs=dict(
+                pixel_values_videos=batch["pixel_values_videos"],
+                video_grid_thw=batch["video_grid_thw"],
+            ) if batch["pixel_values_videos"] is not None else None,
+            inference_params=inference_params,
+            inputs_embeds=text.split(lengths, dim=0)[tp.rank()],
+            enable_encoder_hetero_dp=True,
+        )
 
     def forward(
         self,
@@ -298,45 +343,8 @@ class OmniCombinationModel(BaseMegatronModule):
                     if self.config.clone_scatter_output_in_embedding:
                         combined_embeddings = combined_embeddings.clone()
             elif enable_encoder_hetero_dp and inner_group_id == 0:
-                batch_id = mpu.get_tensor_model_parallel_rank()
-
-                input_embeds_list = []
-                for i in range(_ImageEncoderDataParallelSize):
-                    input_embeds = self.encoder_model.text_forward(
-                        batch_list[i]["tokens"], 
-                        batch_list[i]["position_ids"]
-                    )
-                    input_embeds_list.append(input_embeds)
-
-                (
-                    local_images,
-                    local_image_grid_thw,
-                    local_pixel_values_videos,
-                    local_video_grid_thw,
-                    local_input_ids,
-                    local_attn_mask,
-                    local_labels,
-                    local_cu_lengths,
-                    local_max_lengths,
-                    local_position_ids,
-                    local_loss_mask,
-                    local_packed_seq_params,
-                ) = batch_list[batch_id].values()
-
-                combined_embeddings, decode_input, visual_pos_masks, deepstack_visual_embeds = self.encoder_model(
-                    input_ids=local_input_ids,
-                    position_ids=local_position_ids,
-                    image_inputs=dict(
-                        images=local_images,
-                        image_grid_thw=local_image_grid_thw,
-                    ) if local_images is not None else None,
-                    video_inputs=dict(
-                        pixel_values_videos=local_pixel_values_videos,
-                        video_grid_thw=local_video_grid_thw,
-                    ) if local_pixel_values_videos is not None else None,
-                    inference_params=inference_params,
-                    inputs_embeds=input_embeds_list[batch_id],
-                    enable_encoder_hetero_dp=enable_encoder_hetero_dp,
+                combined_embeddings, _, visual_pos_masks, deepstack_visual_embeds = (
+                    self._encode_hetero_batch(batch_list, inference_params)
                 )
 
                 self.vit_contexts.setdefault(forward_group_id, {
@@ -452,12 +460,13 @@ class OmniCombinationModel(BaseMegatronModule):
                     deepstack_visual_embeds.append(tmp_deepstack_visual_embeds)
 
         if self.add_encoder and mpu.is_pipeline_first_stage() and enable_full_hetero_dp:
-            from loongforge.train.pretrain.pretrain_vlm import (
+            from loongforge.engines.megatron.full_hetero_cpu_offload import get_cpu_offload_manager
+            from loongforge.training.vlm.pretrain_vlm import (
                 get_grad_list, get_embedding_list,
                 get_visual_pos_masks_list, get_deepstack_visual_embeds_list,
-                get_deepstack_grad_list, get_cpu_offload_manager,
+                get_deepstack_grad_list,
             )
-            from loongforge.train.initialize import get_model_size
+            from loongforge.engines.megatron.initialize import get_model_size
             group = mpu.get_tensor_model_parallel_group()
             src_rank = torch.distributed.get_global_rank(group, 0)
             local_rank = torch.distributed.get_rank()
@@ -473,7 +482,7 @@ class OmniCombinationModel(BaseMegatronModule):
 
             # Reload embedding from CPU if offloaded
             if _offload_mgr.enabled and local_rank == src_rank:
-                from loongforge.train.full_hetero_cpu_offload import reload_list_item
+                from loongforge.engines.megatron.full_hetero_cpu_offload import reload_list_item
                 reload_list_item(
                     _offload_mgr, embedding_list[round_num], inner_num,
                     f"emb_r{round_num}"
@@ -520,7 +529,7 @@ class OmniCombinationModel(BaseMegatronModule):
             if self.vit_contexts[round_num]["local_visual_pos_masks"] is not None:
                 # Reload visual_pos_masks from CPU if offloaded
                 if _offload_mgr.enabled and local_rank == src_rank:
-                    from loongforge.train.full_hetero_cpu_offload import reload_list_item
+                    from loongforge.engines.megatron.full_hetero_cpu_offload import reload_list_item
                     reload_list_item(
                         _offload_mgr, visual_pos_masks_list[round_num], inner_num,
                         f"vpm_r{round_num}"
@@ -549,7 +558,7 @@ class OmniCombinationModel(BaseMegatronModule):
                 for i in range(len(ref_embeds)):
                     # Reload deepstack embed from CPU if offloaded
                     if _offload_mgr.enabled and local_rank == src_rank:
-                        from loongforge.train.full_hetero_cpu_offload import reload_list_item
+                        from loongforge.engines.megatron.full_hetero_cpu_offload import reload_list_item
                         reload_list_item(
                             _offload_mgr, deepstack_visual_embeds_list[round_num][i],
                             inner_num, f"ds_r{round_num}_l{i}"
